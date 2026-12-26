@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Disposable camera
 
-## Getting Started
+Guests scan a QR code, take a photo and send it to the big screen.
 
-First, run the development server:
+| Path  | What it is                                                                 |
+| ----- | -------------------------------------------------------------------------- |
+| `/`   | Phone page: take or upload a photo, add a name and details, save polaroids |
+| `/L5` | Big screen, 4000 x 1000 px (scales down to fit smaller windows)            |
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Runs on Cloudflare Workers. Names, details and the photo limit are in Neon; images are in
+Cloudflare R2.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Set up
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. `bun install`
+2. Copy `.env.example` to `.env` (or `.env.development.local`) and fill it in.
+3. `bun run db:deploy` creates the tables.
+4. `bun run dev`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Images need no keys: the app reaches R2 through the `PHOTOS` binding in `wrangler.jsonc`. In
+`bun run dev` and `bun run preview`, that is a local copy in `.wrangler/state`, not the real
+bucket. `bun run start` has no binding, so images don't work there; use `preview` instead.
 
-## Learn More
+Use a development database locally. With the production one, photos you upload locally would be
+listed on the real screen without their images.
 
-To learn more about Next.js, take a look at the following resources:
+## Database
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Prisma's schema is in `prisma/schema.prisma`. After changing it, run `bun run db:migrate` to
+create and apply a migration. Use a development database, because this command can offer to
+reset it.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command              | What it does                                              |
+| -------------------- | --------------------------------------------------------- |
+| `bun run db:migrate` | Creates and applies a migration, then updates the client  |
+| `bun run db:deploy`  | Applies existing migrations, for example to production    |
+| `bun run db:studio`  | Opens a browser view of the data                          |
 
-## Deploy on Vercel
+- Keep `prisma`, `@prisma/client` and `@prisma/adapter-neon` on the same version.
+- If you created the tables with the earlier `db:setup` script, run
+  `bunx prisma migrate resolve --applied 0_init` once instead of `db:deploy`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. If production uses a different Neon database, create its tables too:
+   `DATABASE_URL="..." bun run db:deploy`
+2. Once: `bunx wrangler login`, then `bunx wrangler r2 bucket create disposable-camera-photos`.
+   Keep the bucket private; it needs no CORS rules, because images go through the app.
+3. `bun run deploy`
+4. Once: `bunx wrangler secret put DATABASE_URL`
+
+Deploying from your computer copies your local env files, including `.env`, into the Worker's
+code. Visitors can't see them, but use separate development credentials, or deploy from CI.
+
+To try the Cloudflare runtime locally, create `.dev.vars` containing `NEXTJS_ENV=development`
+and run `bun run preview`.
+
+## Good to know
+
+- The QR code points to the address `/L5` was opened with, so open it with the public address.
+  To fix it to one address, set `NEXT_PUBLIC_SITE_URL` when building.
+- The limit of 10 photos is per browser, using a cookie. Clearing cookies or using a private
+  window starts a new camera.
+- Photos appear on the screen without review.

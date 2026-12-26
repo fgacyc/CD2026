@@ -1,0 +1,31 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "disposable-camera",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": [
+		"nodejs_compat",
+		"global_fetch_strictly_public"
+	],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "disposable-camera"
+		}
+	],
+	// Guests' photos. `next dev` and `bun run preview` use a local copy in .wrangler/state.
+	"r2_buckets": [
+		{
+			"binding": "PHOTOS",
+			"bucket_name": "disposable-camera-photos"
+		},
+		{
+			"bucket_name": "disposable-camera-photos",
+			"binding": "disposable_camera_photos"
+		}
+	]
+}

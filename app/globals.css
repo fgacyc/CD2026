@@ -1,26 +1,158 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-shell: #d4351c;
+  --color-shell-deep: #a82411;
+  --color-flash: #ffd02e;
+  --color-ink: #231310;
+  --color-paper: #fdfcf8;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-pen: var(--font-nanum), cursive;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-shell);
+  color: white;
+  font-family: var(--font-sans);
+}
+
+.wide {
+  font-stretch: 122%;
+}
+
+/* Sizes are in cqw (1% of the print's width) so a print looks the same at any
+   scale. lib/polaroid.ts holds the matching numbers for the exported image. */
+.polaroid {
+  container-type: inline-size;
+  aspect-ratio: 100 / 126;
+  width: 100%;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow:
+    0 1px 2px rgb(40 5 0 / 0.3),
+    0 14px 30px -8px rgb(40 5 0 / 0.5);
+}
+.polaroid-photo {
+  position: absolute;
+  inset: 6cqw 6cqw auto;
+  height: 88cqw;
+  overflow: hidden;
+  background: #1d1716;
+}
+.polaroid-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.polaroid-text {
+  position: absolute;
+  inset: 95.5cqw 6cqw 2.5cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-pen);
+}
+.polaroid-name {
+  white-space: nowrap;
+  line-height: 1;
+}
+.polaroid-details {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.02;
+}
+
+/* Big screen */
+@keyframes print-arrive {
+  from {
+    transform: translateY(1050px) rotate(-16deg);
+  }
+  70% {
+    transform: translateY(-22px) rotate(1.5deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes print-pop {
+  from {
+    transform: scale(0.6) rotate(-10deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.05) rotate(1deg);
+    opacity: 1;
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes print-develop {
+  from {
+    filter: brightness(0.12) saturate(0) sepia(0.6);
+  }
+  to {
+    filter: none;
+  }
+}
+.wall-print {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition:
+    transform 1.3s cubic-bezier(0.6, 0, 0.2, 1),
+    opacity 0.7s ease;
+}
+.arrive-hero {
+  animation: print-arrive 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.arrive-hero .polaroid-photo img {
+  animation: print-develop 2.6s 0.7s ease-out both;
+}
+.arrive-pop {
+  animation: print-pop 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+/* Phone page controls */
+.btn {
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.btn-main {
+  background: var(--color-flash);
+  color: var(--color-ink);
+}
+.btn-quiet {
+  background: var(--color-shell-deep);
+  color: white;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.field {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: white;
+  color: var(--color-ink);
+  font-size: 17px;
+  font-weight: 500;
+}
+.field::placeholder {
+  color: #7a6560;
+}
+.btn:focus-visible,
+.field:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
 }

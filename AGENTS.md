@@ -1,3 +1,8 @@
+## Start here
+
+Read [PROGRESS.md](PROGRESS.md) before doing anything else. It holds the current state, open
+problems, decisions and design tokens. Update it before you finish a piece of work.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
