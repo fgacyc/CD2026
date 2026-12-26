@@ -88,23 +88,24 @@ export function Camera() {
   return (
     <main className="mx-auto max-w-5xl px-5 pb-16 pt-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="wide text-[26px] font-extrabold leading-none tracking-tight">
+        <h1 className="text-[34px] font-black leading-[0.95]">
           Disposable
           <br />
           camera
         </h1>
         {/* The exposure counter window on the back of the camera */}
-        <p className="flex items-center gap-3 text-right text-sm leading-tight">
+        <p className="flex items-center gap-3 text-right text-base leading-tight">
           <span>
             photos
             <br />
             left
           </span>
-          <span className="grid size-14 place-items-center rounded-full bg-ink text-2xl font-bold tabular-nums text-flash ring-4 ring-shell-deep">
+          <span className="grid size-14 place-items-center rounded-full bg-brick-bright pt-1 text-[28px] font-black leading-none text-white ring-4 ring-brick-dark">
             {remaining ?? "–"}
           </span>
         </p>
       </header>
+      <div aria-hidden className="frieze mt-5 h-9 bg-brick-bright" />
 
       {/* `capture` opens the phone's own camera and needs no https or permission prompt. */}
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
@@ -113,17 +114,17 @@ export function Camera() {
       {/* Sticky, so the result shows wherever the guest has scrolled to. */}
       <div aria-live="polite" className="sticky top-3 z-10">
         {send.isSuccess && (
-          <p className="mt-6 rounded-lg bg-flash px-4 py-3 font-semibold text-ink">
+          <p className="mt-6 rounded-lg bg-white px-4 py-3 text-lg font-bold text-ink">
             Sent. Look up at the big screen!
           </p>
         )}
         {error && (
-          <p className="mt-6 rounded-lg bg-ink px-4 py-3 font-semibold text-white">{error}</p>
+          <p className="mt-6 rounded-lg bg-brick px-4 py-3 text-lg font-bold text-white">{error}</p>
         )}
       </div>
 
       {finished ? (
-        <p className="mt-10 max-w-md text-xl font-semibold leading-snug">
+        <p className="mt-10 max-w-md text-2xl font-bold leading-snug">
           That&apos;s all {MAX_PHOTOS} photos on your camera. Save your polaroids below.
         </p>
       ) : (
@@ -133,7 +134,7 @@ export function Camera() {
         >
           <div className="mx-auto w-full max-w-[420px]">
             <Polaroid src={draft?.url} name={name || "Your name"} details={details}>
-              <div className="grid h-full place-items-center px-8 text-center text-white/80">
+              <div className="grid h-full place-items-center px-8 text-center text-lg text-white/80">
                 {opening ? "Opening your photo…" : "Your photo goes here"}
               </div>
             </Polaroid>
@@ -159,7 +160,7 @@ export function Camera() {
               </button>
             </div>
 
-            <label className="grid gap-1.5 font-semibold">
+            <label className="grid gap-1.5 text-lg font-bold">
               Name
               <input
                 className="field"
@@ -172,7 +173,7 @@ export function Camera() {
                 required
               />
             </label>
-            <label className="grid gap-1.5 font-semibold">
+            <label className="grid gap-1.5 text-lg font-bold">
               Details
               <input
                 className="field"
@@ -194,11 +195,16 @@ export function Camera() {
 
       {mine && mine.photos.length > 0 && (
         <section className="mt-14">
-          <h2 className="wide text-xl font-bold">Your polaroids</h2>
+          <h2 className="text-[28px] font-black leading-none">Your polaroids</h2>
           <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
             {mine.photos.toReversed().map((photo) => (
               <li key={photo.id}>
-                <Polaroid src={photoSrc(photo.id)} name={photo.name} details={photo.details} />
+                <Polaroid
+                  src={photoSrc(photo.id)}
+                  seq={photo.seq}
+                  name={photo.name}
+                  details={photo.details}
+                />
                 <button
                   type="button"
                   disabled={save.isPending}

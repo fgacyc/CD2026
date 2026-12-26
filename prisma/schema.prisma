@@ -17,14 +17,16 @@ model Visitor {
 }
 
 model Photo {
-  id        String   @id @db.Uuid
+  id        String    @id @db.Uuid
   /// Upload order. The big screen uses it to ask for photos it hasn't seen.
-  seq       Int      @unique @default(autoincrement())
-  owner     String   @db.Uuid
+  seq       Int       @unique @default(autoincrement())
+  owner     String    @db.Uuid
   name      String
-  details   String   @default("")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  visitor   Visitor  @relation(fields: [owner], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  details   String    @default("")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  /// Set when an admin hides the photo from the big screen.
+  hiddenAt  DateTime? @map("hidden_at") @db.Timestamptz()
+  visitor   Visitor   @relation(fields: [owner], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([owner], map: "photos_owner")
   @@map("photos")

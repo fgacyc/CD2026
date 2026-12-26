@@ -1,16 +1,46 @@
 import { createDb } from "./db";
 import { deleteImage, putImage } from "./images";
-import { MAX_PHOTOS, type MyPhotos, type Photo } from "./photo";
+import { MAX_PHOTOS, type AdminPhoto, type MyPhotos, type Photo, type WallPhotos } from "./photo";
 
 // The owner id is the visitor's cookie, so it must never reach other clients.
 const PUBLIC_FIELDS = { id: true, seq: true, name: true, details: true } as const;
 
-export function photosAfter(seq: number): Promise<Photo[]> {
-  return createDb().photo.findMany({
-    where: { seq: { gt: seq } },
+/** Photos after `seq` that may be shown, and the number of every hidden one. */
+export async function wallPhotosAfter(seq: number): Promise<WallPhotos> {
+  const rows = await createDb().photo.findMany({
+    where: { OR: [{ seq: { gt: seq } }, { hiddenAt: { not: null } }] },
     orderBy: { seq: "asc" },
-    select: PUBLIC_FIELDS,
+    select: { ...PUBLIC_FIELDS, hiddenAt: true },
   });
+  const photos: Photo[] = [];
+  const hidden: number[] = [];
+  for (const { hiddenAt, ...photo } of rows) {
+    if (hiddenAt) hidden.push(photo.seq);
+    else photos.push(photo);
+  }
+  return { photos, hidden };
+}
+
+/** For admins only: includes hidden photos. */
+export async function allPhotos(): Promise<AdminPhoto[]> {
+  const rows = await createDb().photo.findMany({
+    orderBy: { seq: "asc" },
+    select: { ...PUBLIC_FIELDS, hiddenAt: true, createdAt: true },
+  });
+  return rows.map(({ hiddenAt, createdAt, ...photo }) => ({
+    ...photo,
+    hidden: hiddenAt !== null,
+    createdAt: createdAt.toISOString(),
+  }));
+}
+
+/** Returns false when there is no such photo. */
+export async function setHidden(id: string, hidden: boolean) {
+  const { count } = await createDb().photo.updateMany({
+    where: { id },
+    data: { hiddenAt: hidden ? new Date() : null },
+  });
+  return count > 0;
 }
 
 export async function photosBy(owner: string): Promise<MyPhotos> {

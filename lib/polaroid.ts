@@ -1,18 +1,26 @@
+import { MARK_COLOR, markFor, type Mark } from "./marks";
 import { photoSrc, type Photo } from "./photo";
 
 type Caption = Pick<Photo, "name" | "details">;
 
-/** Rough text width in ems for the pen font: wide scripts and emoji count as 1. */
-const ems = (text: string) =>
-  [...text].reduce((sum, char) => sum + (char.codePointAt(0)! > 0x2e7f ? 1 : 0.43), 0);
+/** Rough text width in ems for the caption font: wide scripts and emoji count as 1. */
+function ems(text: string) {
+  let sum = 0;
+  for (const char of text) {
+    if (char.codePointAt(0)! > 0x2e7f) sum += 1;
+    else if (/[MWmw@%]/.test(char)) sum += 0.8;
+    else sum += /\p{Lu}/u.test(char) ? 0.6 : 0.48;
+  }
+  return sum;
+}
 
 /** Font sizes as a percentage of the print's width, shrunk so long text fits. */
 export function captionSizes({ name, details }: Caption) {
-  const nameSize = Math.min(12.5, 86 / Math.max(1, ems(name)));
-  let detailsSize = 7.6;
+  const nameSize = Math.min(8.4, 86 / Math.max(1, ems(name)));
+  let detailsSize = 5.4;
   while (detailsSize > 3.4) {
     const lines = Math.ceil((ems(details) * detailsSize * 1.12) / 88);
-    if (lines * detailsSize * 1.02 <= 15.5) break;
+    if (lines * detailsSize * 1.15 <= 11.5) break;
     detailsSize -= 0.3;
   }
   return { nameSize, detailsSize };
@@ -88,41 +96,87 @@ export async function prepareUpload(file: File): Promise<Blob> {
   }
 }
 
+function drawMark(
+  ctx: CanvasRenderingContext2D,
+  mark: Mark,
+  unit: number,
+  markFont: (heavy: boolean) => string,
+) {
+  ctx.save();
+  ctx.scale(unit, unit);
+  for (const { path, color } of mark.shapes) {
+    ctx.fillStyle = color;
+    ctx.fill(new Path2D(path));
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(mark.x * unit, mark.y * unit);
+  ctx.rotate((mark.turn * Math.PI) / 180);
+  ctx.fillStyle = MARK_COLOR;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  const words = mark.words.map(({ text, heavy }) => {
+    ctx.font = markFont(heavy);
+    return { text, font: ctx.font, width: ctx.measureText(text).width };
+  });
+  const total = words.reduce((sum, word) => sum + word.width, 0);
+  let x = -total * { start: 0, middle: 0.5, end: 1 }[mark.anchor];
+  for (const { text, font, width } of words) {
+    ctx.font = font;
+    ctx.fillText(text, x, 0);
+    x += width;
+  }
+  ctx.restore();
+}
+
 export async function renderPolaroid(photo: Photo): Promise<File> {
   const WIDTH = 1500;
   const unit = WIDTH / 100;
   const { nameSize, detailsSize } = captionSizes(photo);
-  const pen = getComputedStyle(document.documentElement).getPropertyValue("--font-nanum");
-  const nameFont = `${nameSize * unit}px ${pen}, cursive`;
-  const detailsFont = `${detailsSize * unit}px ${pen}, cursive`;
+  const family = getComputedStyle(document.documentElement).getPropertyValue(
+    "--font-beautique-condensed",
+  );
+  const nameFont = `700 ${nameSize * unit}px ${family}, Georgia, serif`;
+  const detailsFont = `italic 500 ${detailsSize * unit}px ${family}, Georgia, serif`;
+  const mark = markFor(photo.seq);
+  const markFamily = getComputedStyle(document.documentElement).getPropertyValue("--font-beautique");
+  const markFont = (heavy: boolean) =>
+    `${heavy ? "900" : "italic 700"} ${mark.size * unit}px ${markFamily}, Georgia, serif`;
   const [image] = await Promise.all([
     loadImage(photoSrc(photo.id)),
-    document.fonts.load(nameFont, photo.name + photo.details),
+    document.fonts.load(nameFont, photo.name),
+    document.fonts.load(detailsFont, photo.details),
+    ...mark.words.map(({ text, heavy }) => document.fonts.load(markFont(heavy), text)),
   ]);
 
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
-  canvas.height = 126 * unit;
+  canvas.height = 130 * unit;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fdfcf8";
+  ctx.fillStyle = "#fbf9f8";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   drawSquare(ctx, image, [6 * unit, 6 * unit, 88 * unit]);
 
-  ctx.fillStyle = "#231310";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = detailsFont;
   const lines = photo.details ? wrap(ctx, photo.details, 88 * unit) : [];
-  const lineHeight = detailsSize * 1.02;
-  // The text block is centred in the strip between 95.5 and 123.5.
-  let y = 109.5 - (nameSize + lines.length * lineHeight) / 2;
+  const nameHeight = nameSize * 1.1;
+  const lineHeight = detailsSize * 1.15;
+  // The text block is centred in the strip between 95 and captionEnd.
+  let y = (95 + mark.captionEnd) / 2 - (nameHeight + lines.length * lineHeight) / 2;
   ctx.font = nameFont;
-  ctx.fillText(photo.name, WIDTH / 2, (y + nameSize / 2) * unit, 88 * unit);
-  y += nameSize;
+  ctx.fillStyle = "#a00d11";
+  ctx.fillText(photo.name, WIDTH / 2, (y + nameHeight / 2) * unit, 88 * unit);
+  y += nameHeight;
   ctx.font = detailsFont;
+  ctx.fillStyle = "#160506";
   lines.forEach((line, i) =>
     ctx.fillText(line, WIDTH / 2, (y + (i + 0.5) * lineHeight) * unit, 88 * unit),
   );
+
+  drawMark(ctx, mark, unit, markFont);
 
   const safeName = photo.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
   const filename = `polaroid-${safeName || "photo"}-${photo.seq}.jpg`;

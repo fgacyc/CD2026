@@ -6,6 +6,7 @@ Guests scan a QR code, take a photo and send it to the big screen.
 | ----- | -------------------------------------------------------------------------- |
 | `/`   | Phone page: take or upload a photo, add a name and details, save polaroids |
 | `/L5` | Big screen, 4000 x 1000 px (scales down to fit smaller windows)            |
+| `/admin` | Hide photos from the big screen, with a password                        |
 
 Runs on Cloudflare Workers. Names, details and the photo limit are in Neon; images are in
 Cloudflare R2.
@@ -47,7 +48,8 @@ reset it.
 2. Once: `bunx wrangler login`, then `bunx wrangler r2 bucket create disposable-camera-photos`.
    Keep the bucket private; it needs no CORS rules, because images go through the app.
 3. `bun run deploy`
-4. Once: `bunx wrangler secret put DATABASE_URL`
+4. Once: `bunx wrangler secret put DATABASE_URL` and `bunx wrangler secret put ADMIN_PASSWORD`
+   (at least 4 characters)
 
 Deploying from your computer copies your local env files, including `.env`, into the Worker's
 code. Visitors can't see them, but use separate development credentials, or deploy from CI.
@@ -61,4 +63,5 @@ and run `bun run preview`.
   To fix it to one address, set `NEXT_PUBLIC_SITE_URL` when building.
 - The limit of 10 photos is per browser, using a cookie. Clearing cookies or using a private
   window starts a new camera.
-- Photos appear on the screen without review.
+- Photos appear on the screen without review. Hide unsuitable ones at `/admin`; they leave the
+  screen within a few seconds.

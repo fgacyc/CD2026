@@ -13,4 +13,13 @@ export type Photo = {
 
 export type MyPhotos = { photos: Photo[]; remaining: number };
 
+/** What the big screen asks for: photos it may show, and ones to take down. */
+export type WallPhotos = {
+  photos: Photo[];
+  /** By `seq`, because an id is enough to open the image. */
+  hidden: number[];
+};
+
+export type AdminPhoto = Photo & { hidden: boolean; createdAt: string };
+
 export const photoSrc = (id: string) => `/api/photos/${id}/image`;

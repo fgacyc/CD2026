@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { MAX_DETAILS, MAX_NAME, MAX_PHOTOS } from "@/lib/photo";
-import { addPhoto, photosAfter } from "@/lib/store";
+import { addPhoto, wallPhotosAfter } from "@/lib/store";
 import { getVisitor } from "@/lib/visitor";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -9,7 +9,7 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 
 export async function GET(request: NextRequest) {
   const after = Number(request.nextUrl.searchParams.get("after")) || 0;
-  return Response.json({ photos: await photosAfter(after) });
+  return Response.json(await wallPhotosAfter(after));
 }
 
 export async function POST(request: NextRequest) {

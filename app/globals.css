@@ -1,43 +1,61 @@
 @import "tailwindcss";
 
+/* The reds are sampled from the 2027 stone artwork, darkest to lightest. */
 @theme inline {
-  --color-shell: #d4351c;
-  --color-shell-deep: #a82411;
-  --color-flash: #ffd02e;
-  --color-ink: #231310;
-  --color-paper: #fdfcf8;
-  --font-sans: var(--font-archivo), system-ui, sans-serif;
-  --font-pen: var(--font-nanum), cursive;
+  --color-night: #080606;
+  --color-brick-dark: #690507;
+  --color-brick: #a00d11;
+  --color-brick-bright: #c61118;
+  --color-brick-light: #e1252b;
+  --color-ink: #160506;
+  --color-paper: #fbf9f8;
+  --font-sans: var(--font-beautique), Georgia, serif;
+  --font-caption: var(--font-beautique-condensed), Georgia, serif;
+}
+
+:root {
+  color-scheme: dark;
+  /* Fractal noise: fine grain, and slow clouds. The two tile sizes differ so
+     the repeats don't line up across the big screen. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .6 0 0 0 -.26'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E");
+  --clouds: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='1100'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.005' numOctaves='6' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .42 0 0 0 -.19'/%3E%3C/filter%3E%3Crect width='1100' height='1100' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 body {
-  background: var(--color-shell);
+  background: var(--grain), var(--clouds), var(--color-night);
   color: white;
   font-family: var(--font-sans);
+  font-weight: 500;
 }
 
-.wide {
-  font-stretch: 122%;
+.grain {
+  background-image: var(--grain);
+}
+
+/* The zigzag and four-petal border carved into the stone. Set its colour with
+   a background and its height with `height`. */
+.frieze {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'%3E%3Cdefs%3E%3Cg id='f'%3E%3Cg transform='rotate(0)'%3E%3Cpath d='M0-2C-9-8-6-15 0-20 6-15 9-8 0-2Z'/%3E%3C/g%3E%3Cg transform='rotate(90)'%3E%3Cpath d='M0-2C-9-8-6-15 0-20 6-15 9-8 0-2Z'/%3E%3C/g%3E%3Cg transform='rotate(180)'%3E%3Cpath d='M0-2C-9-8-6-15 0-20 6-15 9-8 0-2Z'/%3E%3C/g%3E%3Cg transform='rotate(270)'%3E%3Cpath d='M0-2C-9-8-6-15 0-20 6-15 9-8 0-2Z'/%3E%3C/g%3E%3C/g%3E%3C/defs%3E%3Cpath d='M0 3H120M0 77H120' stroke='%23000' stroke-width='6'/%3E%3Cpath d='M-6 76L60 10 126 76' fill='none' stroke='%23000' stroke-width='7'/%3E%3Cuse href='%23f' x='60' y='51'/%3E%3Cuse href='%23f' x='0' y='28'/%3E%3Cuse href='%23f' x='120' y='28'/%3E%3C/svg%3E") 0 0 / auto 100% repeat-x;
 }
 
 /* Sizes are in cqw (1% of the print's width) so a print looks the same at any
    scale. lib/polaroid.ts holds the matching numbers for the exported image. */
 .polaroid {
   container-type: inline-size;
-  aspect-ratio: 100 / 126;
+  aspect-ratio: 100 / 130;
   width: 100%;
   background: var(--color-paper);
   color: var(--color-ink);
   box-shadow:
-    0 1px 2px rgb(40 5 0 / 0.3),
-    0 14px 30px -8px rgb(40 5 0 / 0.5);
+    0 1px 2px rgb(0 0 0 / 0.5),
+    0 14px 30px -8px rgb(0 0 0 / 0.8);
 }
 .polaroid-photo {
   position: absolute;
   inset: 6cqw 6cqw auto;
   height: 88cqw;
   overflow: hidden;
-  background: #1d1716;
+  background: #1a0b0c;
 }
 .polaroid-photo img {
   width: 100%;
@@ -46,22 +64,30 @@ body {
 }
 .polaroid-text {
   position: absolute;
-  inset: 95.5cqw 6cqw 2.5cqw;
+  inset: 95cqw 6cqw auto; /* the event mark decides the bottom */
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-family: var(--font-pen);
+  font-family: var(--font-caption);
+}
+.polaroid-mark {
+  position: absolute;
+  inset: 0;
+  font-family: var(--font-sans);
 }
 .polaroid-name {
   white-space: nowrap;
-  line-height: 1;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-brick);
 }
 .polaroid-details {
   max-width: 100%;
   overflow-wrap: anywhere;
-  line-height: 1.02;
+  font-style: italic;
+  line-height: 1.15;
 }
 
 /* Big screen */
@@ -70,7 +96,7 @@ body {
     transform: translateY(1050px) rotate(-16deg);
   }
   70% {
-    transform: translateY(-22px) rotate(1.5deg);
+    transform: translateY(-14px) rotate(1.5deg);
   }
   to {
     transform: none;
@@ -118,8 +144,10 @@ body {
 /* Phone page controls */
 .btn {
   min-height: 52px;
-  padding: 0 14px;
+  /* Beautique sits high in its line, so the top padding centres it. */
+  padding: 4px 14px 0;
   border-radius: 10px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -128,12 +156,13 @@ body {
   cursor: default;
 }
 .btn-main {
-  background: var(--color-flash);
-  color: var(--color-ink);
+  background: var(--color-brick-bright);
+  color: white;
 }
 .btn-quiet {
-  background: var(--color-shell-deep);
+  background: var(--color-night);
   color: white;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.45);
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px);
@@ -141,15 +170,17 @@ body {
 .field {
   width: 100%;
   min-height: 52px;
-  padding: 0 14px;
+  /* Beautique sits high in its line, so the top padding centres it. */
+  padding: 4px 14px 0;
   border-radius: 10px;
-  background: white;
-  color: var(--color-ink);
-  font-size: 17px;
+  background: var(--color-night);
+  color: white;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.45);
+  font-size: 18px;
   font-weight: 500;
 }
 .field::placeholder {
-  color: #7a6560;
+  color: #b3a5a5;
 }
 .btn:focus-visible,
 .field:focus-visible {
