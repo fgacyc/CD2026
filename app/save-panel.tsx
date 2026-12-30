@@ -16,7 +16,7 @@ export function SavePanel({ photo, onClose }: { photo: Photo; onClose: () => voi
   }, []);
 
   // Made as the panel opens, because sharing has to start right at the tap.
-  const { data: files, isError, refetch, isFetching } = useQuery({
+  const { data: files, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["exports", photo.id],
     queryFn: () => renderExports(photo),
     staleTime: Infinity,
@@ -48,7 +48,14 @@ export function SavePanel({ photo, onClose }: { photo: Photo; onClose: () => voi
           <Preview file={files.story} />
         ) : (
           <div className="mx-auto grid aspect-[9/16] h-[min(46dvh,420px)] place-items-center rounded-lg bg-brick-dark p-4 text-center text-lg">
-            {isError && !isFetching ? "The image couldn't be made." : "Getting it ready…"}
+            {isError && !isFetching ? (
+              <p>
+                The image couldn&apos;t be made.
+                <span className="mt-3 block text-base text-white/80">{error.message}</span>
+              </p>
+            ) : (
+              "Getting it ready…"
+            )}
           </div>
         )}
 

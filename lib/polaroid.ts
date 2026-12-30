@@ -52,9 +52,24 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
 
 export async function loadImage(src: string) {
   const image = new Image();
-  image.src = src;
-  await image.decode();
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error("The image didn't load"));
+    image.src = src;
+  });
+  // Only avoids a stutter when the image is first drawn. Some phones refuse
+  // this for images that draw perfectly well, so a refusal is not a failure.
+  await image.decode().catch(() => {});
   return image;
+}
+
+/** Names the step that failed, so a report from a guest's phone is useful. */
+async function step<T>(name: string, work: Promise<T>) {
+  try {
+    return await work;
+  } catch (error) {
+    throw new Error(`${name}: ${error instanceof Error ? error.message : error}`);
+  }
 }
 
 const toJpeg = (canvas: HTMLCanvasElement, quality: number) =>
@@ -144,10 +159,13 @@ async function drawPolaroid(photo: Photo) {
   const markFont = (heavy: boolean) =>
     `${heavy ? "900" : "italic 700"} ${mark.size * unit}px ${markFamily}, Georgia, serif`;
   const [image] = await Promise.all([
-    loadImage(photoSrc(photo.id)),
-    document.fonts.load(nameFont, photo.name),
-    document.fonts.load(detailsFont, photo.details),
-    ...mark.words.map(({ text, heavy }) => document.fonts.load(markFont(heavy), text)),
+    step("photo", loadImage(photoSrc(photo.id))),
+    // Without a font the text is drawn in a similar one, which beats no image.
+    Promise.allSettled([
+      document.fonts.load(nameFont, photo.name),
+      document.fonts.load(detailsFont, photo.details),
+      ...mark.words.map(({ text, heavy }) => document.fonts.load(markFont(heavy), text)),
+    ]),
   ]);
 
   const canvas = document.createElement("canvas");
@@ -185,12 +203,21 @@ const STORY = { width: 1080, height: 1920, print: 800 };
 
 /** The print on a full-screen background, in the size Instagram stories use. */
 async function drawStory(polaroid: HTMLCanvasElement) {
-  const background = await loadImage("/story-background.jpg");
+  const background = await loadImage("/story-background.jpg").catch(() => null);
   const canvas = document.createElement("canvas");
   canvas.width = STORY.width;
   canvas.height = STORY.height;
   const ctx = canvas.getContext("2d")!;
-  ctx.drawImage(background, 0, 0, STORY.width, STORY.height);
+  if (background) {
+    ctx.drawImage(background, 0, 0, STORY.width, STORY.height);
+  } else {
+    const gradient = ctx.createLinearGradient(0, 0, STORY.width, STORY.height);
+    gradient.addColorStop(0, "#690507");
+    gradient.addColorStop(0.45, "#340102");
+    gradient.addColorStop(1, "#c61118");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, STORY.width, STORY.height);
+  }
 
   const height = (STORY.print * polaroid.height) / polaroid.width;
   // A little above the middle: Instagram covers more of the bottom than the top.
@@ -207,11 +234,11 @@ async function drawStory(polaroid: HTMLCanvasElement) {
 export type Exports = { polaroid: File; story: File };
 
 export async function renderExports(photo: Photo): Promise<Exports> {
-  const polaroid = await drawPolaroid(photo);
-  const story = await drawStory(polaroid);
+  const polaroid = await step("polaroid", drawPolaroid(photo));
+  const story = await step("story", drawStory(polaroid));
   const safeName = photo.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
   const name = `${safeName || "photo"}-${photo.seq}.jpg`;
   const toFile = async (canvas: HTMLCanvasElement, prefix: string) =>
-    new File([await toJpeg(canvas, 0.92)], `${prefix}-${name}`, { type: "image/jpeg" });
+    new File([await step(`${prefix} file`, toJpeg(canvas, 0.92))], `${prefix}-${name}`, { type: "image/jpeg" });
   return { polaroid: await toFile(polaroid, "polaroid"), story: await toFile(story, "story") };
 }

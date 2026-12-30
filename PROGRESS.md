@@ -41,8 +41,10 @@ Blocking:
 
 Smaller things:
 
-- [ ] The save and share panel is not deployed yet. Try it on a real iPhone and Android phone with
-      Instagram installed.
+- [x] The save panel said "The image couldn't be made" in Brave on the owner's Android phone
+      (2026-12-30). Not reproduced; the same photo works in desktop Chrome. A refused image
+      decode, font or story background no longer stops it, and the panel now names the step that
+      failed. Deployed, and the owner confirmed it works. Which change fixed it is unknown.
 - [ ] Check whether the local `.env` and the live site share a database. If they do, photos
       uploaded locally show on the live screen without their images.
 - [ ] Remove the duplicate `disposable_camera_photos` bucket entry from `wrangler.jsonc`. The app
