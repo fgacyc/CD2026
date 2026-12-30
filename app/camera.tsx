@@ -1,11 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
 import { Polaroid } from "@/components/polaroid";
 import { fetchMyPhotos, sendPhoto } from "@/lib/api";
-import { MAX_DETAILS, MAX_NAME, MAX_PHOTOS, photoSrc, type MyPhotos } from "@/lib/photo";
-import { prepareUpload, savePolaroid } from "@/lib/polaroid";
+import { MAX_DETAILS, MAX_NAME, MAX_PHOTOS, photoSrc, type MyPhotos, type Photo } from "@/lib/photo";
+import { prepareUpload } from "@/lib/polaroid";
+import { SavePanel } from "./save-panel";
 
 type Draft = { blob: Blob; url: string };
 
@@ -22,6 +23,7 @@ export function Camera() {
   const [details, setDetails] = useState("");
   const [opening, setOpening] = useState(false);
   const [fileError, setFileError] = useState("");
+  const [saving, setSaving] = useState<Photo | null>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const uploadInput = useRef<HTMLInputElement>(null);
 
@@ -47,7 +49,6 @@ export function Camera() {
       void queryClient.invalidateQueries({ queryKey: MY_PHOTOS });
     },
   });
-  const save = useMutation({ mutationFn: savePolaroid });
 
   async function pick(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -55,7 +56,6 @@ export function Camera() {
     if (!file) return;
     setFileError("");
     send.reset();
-    save.reset();
     setOpening(true);
     try {
       const blob = await prepareUpload(file);
@@ -72,7 +72,6 @@ export function Camera() {
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || busy) return;
-    save.reset();
     send.mutate({ image: draft.blob, name: name.trim(), details: details.trim() });
   }
 
@@ -82,13 +81,12 @@ export function Camera() {
   const error =
     fileError ||
     send.error?.message ||
-    (save.isError && "The polaroid couldn't be saved. Try again.") ||
     (loadFailed && !mine && "Couldn't load the camera. Check your connection and reload the page.");
 
   return (
     <main className="mx-auto max-w-5xl px-5 pb-16 pt-6">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-[34px] font-black leading-[0.95]">
+      <header className="flex items-center justify-between gap-4 max-[359px]:gap-2">
+        <h1 className="text-[34px] font-black leading-[0.95] max-[359px]:text-[25px]">
           Disposable
           <br />
           camera
@@ -100,7 +98,7 @@ export function Camera() {
             <br />
             left
           </span>
-          <span className="grid size-14 place-items-center rounded-full bg-brick-bright pt-1 text-[28px] font-black leading-none text-white ring-4 ring-brick-dark">
+          <span className="grid size-14 max-[359px]:size-12 place-items-center rounded-full bg-brick-bright pt-1 text-[28px] font-black leading-none text-white ring-4 ring-brick-dark">
             {remaining ?? "–"}
           </span>
         </p>
@@ -114,9 +112,12 @@ export function Camera() {
       {/* Sticky, so the result shows wherever the guest has scrolled to. */}
       <div aria-live="polite" className="sticky top-3 z-10">
         {send.isSuccess && (
-          <p className="mt-6 rounded-lg bg-white px-4 py-3 text-lg font-bold text-ink">
-            Sent. Look up at the big screen!
-          </p>
+          <div className="mt-6 grid gap-3 rounded-lg bg-white p-4 text-lg font-bold text-ink">
+            <p>Sent. Look up at the big screen!</p>
+            <button type="button" onClick={() => setSaving(send.data)} className="btn btn-main">
+              Save or share it
+            </button>
+          </div>
         )}
         {error && (
           <p className="mt-6 rounded-lg bg-brick px-4 py-3 text-lg font-bold text-white">{error}</p>
@@ -132,7 +133,7 @@ export function Camera() {
           onSubmit={submit}
           className="mt-7 grid gap-8 md:grid-cols-[minmax(0,420px)_minmax(0,1fr)] md:items-center md:gap-14"
         >
-          <div className="mx-auto w-full max-w-[420px]">
+          <div className={`mx-auto w-full max-w-[420px] ${draft ? "" : "empty-print"}`}>
             <Polaroid src={draft?.url} name={name || "Your name"} details={details}>
               <div className="grid h-full place-items-center px-8 text-center text-lg text-white/80">
                 {opening ? "Opening your photo…" : "Your photo goes here"}
@@ -194,7 +195,7 @@ export function Camera() {
       )}
 
       {mine && mine.photos.length > 0 && (
-        <section className="mt-14">
+        <section id="polaroids" className="mt-14 scroll-mt-6">
           <h2 className="text-[28px] font-black leading-none">Your polaroids</h2>
           <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
             {mine.photos.toReversed().map((photo) => (
@@ -207,18 +208,56 @@ export function Camera() {
                 />
                 <button
                   type="button"
-                  disabled={save.isPending}
-                  onClick={() => save.mutate(photo)}
-                  aria-label={`Save polaroid ${photo.details || photo.name}`}
+                  onClick={() => setSaving(photo)}
+                  aria-label={`Save or share polaroid ${photo.details || photo.name}`}
                   className="btn btn-quiet mt-3 w-full"
                 >
-                  {save.isPending && save.variables.id === photo.id ? "Saving…" : "Save"}
+                  Save or share
                 </button>
               </li>
             ))}
           </ul>
         </section>
       )}
+      {/* Not while a photo is waiting to be sent, when it could cover the send button. */}
+      {mine && mine.photos.length > 0 && !draft && <PolaroidsLink count={mine.photos.length} />}
+
+      {saving && <SavePanel key={saving.id} photo={saving} onClose={() => setSaving(null)} />}
     </main>
+  );
+}
+
+/** Tells guests their polaroids are further down, until they can see them. */
+function PolaroidsLink({ count }: { count: number }) {
+  // Starts hidden, so it doesn't flash on screens where the section already shows.
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const section = document.getElementById("polaroids");
+    if (!section) return;
+    const observer = new IntersectionObserver(
+      // Also hidden once the section has been scrolled past.
+      ([entry]) => setShow(!entry.isIntersecting && entry.boundingClientRect.top > 0),
+      // Counts as visible once the heading and the top of a photo show.
+      { rootMargin: "0px 0px -120px" },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+  if (!show) return null;
+
+  return (
+    <a
+      href="#polaroids"
+      className="polaroids-link"
+      aria-label={`Go to your ${count === 1 ? "polaroid" : `${count} polaroids`}`}
+    >
+      {/* Two stacked polaroids */}
+      <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <path d="M9 5.5 21.5 3l3.6 17.2-3.1.7" strokeLinejoin="round" strokeLinecap="round" />
+        <rect x="4" y="7.5" width="15" height="18" rx="1.5" />
+        <path d="M7 10.5h9v8H7z" fill="currentColor" stroke="none" />
+      </svg>
+      <span aria-hidden>{count}</span>
+    </a>
   );
 }

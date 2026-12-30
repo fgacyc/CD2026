@@ -4,7 +4,7 @@ Read this first in every new session. Update it before finishing any piece of wo
 done items, add new problems, and change "Last updated". Setup and commands are in
 [README.md](README.md). Never put passwords, keys or connection strings in this file.
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-30
 
 **Live:** https://2026.fgacyc.com (big screen: https://2026.fgacyc.com/L5)
 
@@ -22,11 +22,11 @@ as a polaroid on a 4000 x 1000 px screen.
 | Area                         | State                                                             |
 | ---------------------------- | ----------------------------------------------------------------- |
 | Phone page, export, limit    | Built and tested in headless Chrome                               |
-| Black and red restyle        | Built and checked with fake photos; not live yet                  |
+| Black and red restyle        | Live (checked 2026-12-26)                                         |
 | Big screen and its queue     | Built and tested; one polaroid moves at a time                    |
-| Admin page                   | Built and tested on a stand-in database; not live yet             |
+| Admin page                   | Live, password set; owner confirmed everything works             |
 | Neon database                | Live site reads from it (checked 2026-12-26); no photos yet       |
-| R2 images                    | Real bucket connected; no real upload tested yet                  |
+| R2 images                    | Real bucket connected; owner confirmed uploads work               |
 | Cloudflare                   | Live on 2026.fgacyc.com, deployed with the CLI                    |
 | Git                          | App pushed to `main` on GitHub (`fgacyc/CD2026`)                  |
 
@@ -34,13 +34,6 @@ as a polaroid on a 4000 x 1000 px screen.
 
 Blocking:
 
-- [ ] **Before the next deploy**, run `bun run db:deploy` on the live database to add
-      `photos.hidden_at` (migration `1_photo_hidden`). The new code fails without it; the old code
-      is not affected by it.
-- [ ] Set the `ADMIN_PASSWORD` secret: `bunx wrangler secret put ADMIN_PASSWORD`, at least 4
-      characters. Until then `/admin` lets nobody in.
-- [ ] Send one real photo on the live site and check that it appears on `/L5`. This is the first
-      real write to both the live database and R2.
 - [ ] Test on real iPhone and Android phones: camera button, photo orientation, and saving a
       polaroid through the share sheet.
 - [ ] Check `/L5` on the actual screen at 4000 x 1000, opened with the public address so the QR
@@ -48,12 +41,12 @@ Blocking:
 
 Smaller things:
 
+- [ ] The save and share panel is not deployed yet. Try it on a real iPhone and Android phone with
+      Instagram installed.
 - [ ] Check whether the local `.env` and the live site share a database. If they do, photos
       uploaded locally show on the live screen without their images.
 - [ ] Remove the duplicate `disposable_camera_photos` bucket entry from `wrangler.jsonc`. The app
       only uses `PHOTOS`.
-- [ ] The black and red restyle (2026-12-26) is not committed or deployed. `public/fonts/` must be
-      committed with it: `app/layout.tsx` loads fonts from there, so the build fails without it.
 - `bunx wrangler deploy` alone re-uploads the old `.open-next` build. Always use `bun run deploy`,
   which builds first.
 - [ ] Optional: connect GitHub under the Worker's Settings > Builds. Until then a push or merge
@@ -89,12 +82,23 @@ Known limitations, not decided yet:
 
 ## Decisions to keep
 
+- **Saving and sharing** (`app/save-panel.tsx`): websites can't open Instagram's story editor, so
+  "Share to Instagram story" opens the phone's share menu with a 1080 x 1920 image. Both images
+  are made as the panel opens, because iPhones only allow sharing directly in a tap.
+  "Save polaroid" uses the share menu on iPhones, where a download would miss Photos, and a
+  download elsewhere.
 - **Hiding a photo** sets `photos.hidden_at`; nothing is deleted, and it can be shown again. The
   guest still sees and can save their own photo, and it still counts towards their 10.
 - **`GET /api/photos` lists hidden photos by `seq`, never by id**, because an id is enough to open
   the image and that route is public.
 - **`/L5` drops hidden photos in two places:** when drawing, so they go at once even mid-animation,
   and in the queue, so they never get a turn. Checked every 2 seconds.
+- **Finding the polaroids:** they sit below the form, so the "Sent" message has its own "Save or
+  share it" button, and a round icon with the photo count stays in the
+  bottom right corner until the section is in view. Pressing it scrolls down. The
+  link is hidden while a photo waits to be sent, so it can't cover the send button,
+  and while typing. The empty print shrinks on phones (`.empty-print`) so the camera button stays
+  visible above the link.
 - **Admin sessions** last 24 hours in a cookie signed with `ADMIN_PASSWORD`, so changing the
   password signs everyone out. The 4-character minimum is the owner's choice (internal use). Every `/api/admin` route must call `isAdmin()`.
 - **R2 through a Worker binding, not S3 keys** (2026-12-25, replaced AWS S3): no storage secrets to
@@ -118,6 +122,7 @@ Known limitations, not decided yet:
 | File                        | Purpose                                                |
 | --------------------------- | ------------------------------------------------------ |
 | `app/camera.tsx`            | Phone page                                             |
+| `app/save-panel.tsx`        | Save or share panel; `lib/share.ts` does the sharing   |
 | `app/L5/wall.tsx`           | Big screen: layout, queue, QR panel                    |
 | `app/providers.tsx`         | React Query setup                                      |
 | `app/api/`                  | `me`, `photos`, `photos/[id]/image`, `admin/*`                 |

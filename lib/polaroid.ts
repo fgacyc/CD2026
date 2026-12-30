@@ -130,7 +130,7 @@ function drawMark(
   ctx.restore();
 }
 
-export async function renderPolaroid(photo: Photo): Promise<File> {
+async function drawPolaroid(photo: Photo) {
   const WIDTH = 1500;
   const unit = WIDTH / 100;
   const { nameSize, detailsSize } = captionSizes(photo);
@@ -178,28 +178,40 @@ export async function renderPolaroid(photo: Photo): Promise<File> {
 
   drawMark(ctx, mark, unit, markFont);
 
-  const safeName = photo.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
-  const filename = `polaroid-${safeName || "photo"}-${photo.seq}.jpg`;
-  return new File([await toJpeg(canvas, 0.92)], filename, { type: "image/jpeg" });
+  return canvas;
 }
 
-/** Phones get the share sheet (which can save to Photos); others download. */
-export async function savePolaroid(photo: Photo) {
-  const file = await renderPolaroid(photo);
-  const isTouch = matchMedia("(pointer: coarse)").matches;
-  if (isTouch && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return;
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      // Sharing was refused, so fall through to a normal download.
-    }
-  }
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+const STORY = { width: 1080, height: 1920, print: 800 };
+
+/** The print on a full-screen background, in the size Instagram stories use. */
+async function drawStory(polaroid: HTMLCanvasElement) {
+  const background = await loadImage("/story-background.jpg");
+  const canvas = document.createElement("canvas");
+  canvas.width = STORY.width;
+  canvas.height = STORY.height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(background, 0, 0, STORY.width, STORY.height);
+
+  const height = (STORY.print * polaroid.height) / polaroid.width;
+  // A little above the middle: Instagram covers more of the bottom than the top.
+  ctx.translate(STORY.width / 2, 920);
+  ctx.rotate((-3 * Math.PI) / 180);
+  ctx.shadowColor = "rgb(0 0 0 / 0.6)";
+  ctx.shadowBlur = 70;
+  ctx.shadowOffsetY = 30;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(polaroid, -STORY.print / 2, -height / 2, STORY.print, height);
+  return canvas;
+}
+
+export type Exports = { polaroid: File; story: File };
+
+export async function renderExports(photo: Photo): Promise<Exports> {
+  const polaroid = await drawPolaroid(photo);
+  const story = await drawStory(polaroid);
+  const safeName = photo.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  const name = `${safeName || "photo"}-${photo.seq}.jpg`;
+  const toFile = async (canvas: HTMLCanvasElement, prefix: string) =>
+    new File([await toJpeg(canvas, 0.92)], `${prefix}-${name}`, { type: "image/jpeg" });
+  return { polaroid: await toFile(polaroid, "polaroid"), story: await toFile(story, "story") };
 }
